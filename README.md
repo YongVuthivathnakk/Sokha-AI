@@ -41,13 +41,13 @@ Sokha-AI/
 
 ## Frontend scope
 
-Replies are simulated: no AI model, research service, search backend, authentication or subscription service is connected. Research and web-search selections are UI state only. File pickers retain names and sizes; file contents are not uploaded or analyzed. The Ann/Pro profile is a placeholder from the references. Dictation uses the browser's speech-recognition service and requires microphone permission.
+Replies come from the Sokha AI backend through the Traefik API gateway: `lib/api.ts` posts `{question}` to the relative path `/api/rag/ask`, so open the app at **http://localhost** (the gateway), not `:3000`. Set `NEXT_PUBLIC_API_BASE` to use another base path. Each answer's `[Source N]` markers are buttons that open the cited passage below it. Backend and gateway errors (not ready, rate limited, unreachable) appear as red messages in the conversation. No research service, authentication or subscription service is connected. Research and web-search selections are UI state only. File pickers retain names and sizes; file contents are not uploaded or analyzed. The Ann/Pro profile is a placeholder from the references. Dictation uses the browser's speech-recognition service and requires microphone permission.
 
 Normal chats, project metadata, theme and sidebar preference are saved to this browser's localStorage (`sokha-workspace-v1`). Incognito chats remain in memory and disappear on refresh or a new chat. The initial project choices match the reference: Study notes, Games project and Work.
 
 The homepage (`app/page.tsx`) renders the interactive client component `components/ChatWorkspace.tsx`. Metadata and the document shell live in `app/layout.tsx`. Tailwind uses the existing Turbopack integration in `next.config.ts`.
 
-To integrate a model, replace `demoResponse` in `components/ChatWorkspace.tsx` with a request to a server-side App Router route handler. Keep API keys on the server.
+The Gemini API key lives only in the backend's `.env`; the browser never sees it. The Playwright tests mock `/api/rag/ask`, so they run without the backend.
 
 ## Validation
 
