@@ -14,6 +14,16 @@ bun run dev
 
 Open http://localhost:3000.
 
+### Connect to the backend
+
+```zsh
+cp .env.example .env.local      # RAG_API_URL=http://localhost:8000 by default
+bun run dev
+curl http://localhost:3000/api/rag/ready   # {"status":"ready"} when the backend is up
+```
+
+Start the backend first (`uvicorn api:app --port 8000` in `Sokha-AI-backend`). If it is not running, the chat shows "The answer service is unavailable".
+
 ## Folders
 
 ```text
@@ -41,7 +51,7 @@ Sokha-AI/
 
 ## Frontend scope
 
-Replies come from the Sokha AI backend through the Traefik API gateway: `lib/api.ts` posts `{question}` to the relative path `/api/rag/ask`, so open the app at **http://localhost** (the gateway), not `:3000`. Set `NEXT_PUBLIC_API_BASE` to use another base path. Each answer's `[Source N]` markers are buttons that open the cited passage below it. Backend and gateway errors (not ready, rate limited, unreachable) appear as red messages in the conversation. No research service, authentication or subscription service is connected. Research and web-search selections are UI state only. File pickers retain names and sizes; file contents are not uploaded or analyzed. The Ann/Pro profile is a placeholder from the references. Dictation uses the browser's speech-recognition service and requires microphone permission.
+Replies come from the Sokha AI backend through this app's own API routes: `lib/api.ts` posts `{question}` to `/api/rag/ask`, and `app/api/rag/ask/route.ts` forwards it on the server to `RAG_API_URL` (see `lib/backend.ts`). The backend address stays on the server and is read at request time, so it can change without a rebuild. `GET /api/rag/ready` checks the connection. Set `NEXT_PUBLIC_API_BASE` only to bypass these routes (for example, to call a gateway directly). Each answer's `[Source N]` markers are buttons that open the cited passage below it. Backend and gateway errors (not ready, rate limited, unreachable) appear as red messages in the conversation. No research service, authentication or subscription service is connected. Research and web-search selections are UI state only. File pickers retain names and sizes; file contents are not uploaded or analyzed. The Ann/Pro profile is a placeholder from the references. Dictation uses the browser's speech-recognition service and requires microphone permission.
 
 Normal chats, project metadata, theme and sidebar preference are saved to this browser's localStorage (`sokha-workspace-v1`). Incognito chats remain in memory and disappear on refresh or a new chat. The initial project choices match the reference: Study notes, Games project and Work.
 

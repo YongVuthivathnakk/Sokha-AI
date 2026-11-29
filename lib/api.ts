@@ -1,6 +1,7 @@
 import type { Source } from "@/lib/types";
 
-// All backend calls go through the API gateway (Traefik), which routes /api/rag/* to the RAG service.
+// The browser calls this app's own API routes (app/api/rag/*), which forward to the RAG backend at
+// RAG_API_URL (see lib/backend.ts). NEXT_PUBLIC_API_BASE can point elsewhere, e.g. a gateway.
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? "/api/rag";
 
 export type Answer = { answer: string; sources: Source[] };
