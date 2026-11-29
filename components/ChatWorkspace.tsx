@@ -12,6 +12,7 @@ import {
   type Chat,
   type Message,
 } from "@/lib/types";
+import { AskError, askQuestion, isSource } from "@/lib/api";
 
 type Dialog = "rename" | "delete" | "delete-all" | "about" | null;
 
@@ -33,7 +34,10 @@ function isMessage(value: unknown): value is Message {
     typeof value.content === "string" &&
     (value.attachments === undefined ||
       (Array.isArray(value.attachments) &&
-        value.attachments.every(isAttachment)))
+        value.attachments.every(isAttachment))) &&
+    (value.sources === undefined ||
+      (Array.isArray(value.sources) && value.sources.every(isSource))) &&
+    (value.error === undefined || typeof value.error === "boolean")
   );
 }
 function isChat(value: unknown): value is Record<string, unknown> & {
@@ -59,12 +63,16 @@ function toChat(value: {
   return {
     id: value.id,
     title: value.title,
-    messages: value.messages.map(({ id, role, content, attachments }) => ({
-      id,
-      role,
-      content,
-      ...(attachments ? { attachments } : {}),
-    })),
+    messages: value.messages.map(
+      ({ id, role, content, attachments, sources, error }) => ({
+        id,
+        role,
+        content,
+        ...(attachments ? { attachments } : {}),
+        ...(sources ? { sources } : {}),
+        ...(error ? { error } : {}),
+      }),
+    ),
   };
 }
 
@@ -80,7 +88,7 @@ export default function ChatWorkspace() {
   const [name, setName] = useState("");
   const [toast, setToast] = useState("");
   const [draftVersion, setDraftVersion] = useState(0);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const request = useRef<AbortController | null>(null);
   const active = chats.find((chat) => chat.id === activeId);
   const thinking = !!active && busyId === active.id;
   const closeDialog = useCallback(() => setDialog(null), []);
@@ -119,7 +127,7 @@ export default function ChatWorkspace() {
 
     return () => {
       cancelled = true;
-      if (timer.current) clearTimeout(timer.current);
+      request.current?.abort();
     };
   }, []);
   useEffect(() => {
@@ -156,81 +164,53 @@ export default function ChatWorkspace() {
     setMobileOpen(false);
   }
   function stop() {
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = null;
+    request.current?.abort();
+    request.current = null;
     setBusyId(null);
   }
   function newChat() {
     setDraftVersion((value) => value + 1);
     open(null);
   }
-  function demoResponse(
-    id: string,
-    research: boolean,
-    web: boolean,
-    files: boolean,
-  ) {
+  // Browser → API gateway (/api/rag/ask) → RAG backend → vector DB + Gemini.
+  async function answer(id: string, question: string) {
     stop();
     setBusyId(id);
-    const response =
-      "Thanks for your message. This interface is a local demo, so no model is connected yet. Once one is, replies will stream in right here." +
-      (research || web
-        ? "\n\n" +
-          [research && "Research", web && "Web search"]
-            .filter(Boolean)
-            .join(" and ") +
-          " is selected for this message. These tools will be available when a model is connected."
-        : "") +
-      (files
-        ? "\n\nYour attachment names are included in this preview. File contents have not been uploaded or analyzed."
-        : "");
-    timer.current = setTimeout(() => {
-      const messageId = crypto.randomUUID();
-      let progress = 0;
-      setChats((previous) =>
-        previous.map((chat) =>
-          chat.id === id
-            ? {
-                ...chat,
-                messages: [
-                  ...chat.messages,
-                  { id: messageId, role: "assistant", content: "" },
-                ],
-              }
-            : chat,
-        ),
-      );
-      const tick = () => {
-        progress = Math.min(progress + 14, response.length);
-        setChats((previous) =>
-          previous.map((chat) =>
-            chat.id === id
-              ? {
-                  ...chat,
-                  messages: chat.messages.map((message) =>
-                    message.id === messageId
-                      ? { ...message, content: response.slice(0, progress) }
-                      : message,
-                  ),
-                }
-              : chat,
-          ),
-        );
-        if (progress < response.length) timer.current = setTimeout(tick, 25);
-        else {
-          setBusyId(null);
-          timer.current = null;
-        }
+    const controller = new AbortController();
+    request.current = controller;
+    let reply: Message;
+    try {
+      const result = await askQuestion(question, controller.signal);
+      reply = {
+        id: crypto.randomUUID(),
+        role: "assistant",
+        content: result.answer,
+        ...(result.sources.length ? { sources: result.sources } : {}),
       };
-      tick();
-    }, 1500);
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      reply = {
+        id: crypto.randomUUID(),
+        role: "assistant",
+        error: true,
+        content:
+          error instanceof AskError
+            ? error.message
+            : "Something went wrong. Please try again.",
+      };
+    }
+    if (request.current !== controller) return; // stopped or replaced by a newer question
+    request.current = null;
+    setChats((previous) =>
+      previous.map((chat) =>
+        chat.id === id
+          ? { ...chat, messages: [...chat.messages, reply] }
+          : chat,
+      ),
+    );
+    setBusyId(null);
   }
-  function send(
-    text: string,
-    attachments: Attachment[],
-    research: boolean,
-    web: boolean,
-  ) {
+  function send(text: string, attachments: Attachment[]) {
     const id = active?.id ?? crypto.randomUUID();
     const message = {
       id: crypto.randomUUID(),
@@ -258,7 +238,7 @@ export default function ChatWorkspace() {
       setChats((previous) => [chat, ...previous]);
       open(id);
     }
-    demoResponse(id, research, web, attachments.length > 0);
+    void answer(id, text);
   }
   function removeActive() {
     if (active?.id === busyId) stop();
@@ -494,8 +474,9 @@ export default function ChatWorkspace() {
                   Your space to think, explore and create.
                 </p>
                 <p className="dialog-description">
-                  This is a local frontend demo. Conversations and preferences
-                  are saved in this browser. No AI model is connected.
+                  Answers come from your business documents through the Sokha AI
+                  backend. Conversations and preferences are saved in this
+                  browser.
                 </p>
                 <button className="outline-button mt-5" onClick={closeDialog}>
                   Got it
