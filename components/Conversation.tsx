@@ -1,23 +1,163 @@
 import { useEffect, useRef } from "react";
-import { Copy, ThumbsUp, ThumbsDown, RotateCcw, FileText } from "lucide-react";
-import type { Message } from "@/lib/types";
+import { Copy, FileText } from "lucide-react";
+import type { Message, Source } from "@/lib/types";
 import { Brand, IconButton } from "./ui";
 
-export function Conversation({ messages, thinking, onFeedback, onRetry, onNotify }: { messages: Message[]; thinking: boolean; onFeedback: (id: string, value: "up" | "down") => void; onRetry: () => void; onNotify: (message: string) => void }) {
+const sourceId = (messageId: string, citation: number) =>
+  `${messageId}-source-${citation}`;
+
+function openSource(messageId: string, citation: number) {
+  const panel = document.getElementById(sourceId(messageId, citation));
+  if (!(panel instanceof HTMLDetailsElement)) return;
+  panel.open = true;
+  panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  panel.querySelector("summary")?.focus();
+}
+
+// Turns each [Source N] in the answer into a button that opens the passage with the same N.
+function AnswerText({ message }: { message: Message }) {
+  const known = new Set(message.sources?.map((source) => source.citation));
+  const parts = message.content.split(/\[Source (\d+)\]/);
+  return (
+    <div className="message-content">
+      {parts.map((part, i) => {
+        if (i % 2 === 0) return part;
+        const citation = Number(part);
+        return known.has(citation) ? (
+          <button
+            key={i}
+            type="button"
+            className="citation"
+            aria-label={`Show source ${citation}`}
+            onClick={() => openSource(message.id, citation)}
+          >
+            {citation}
+          </button>
+        ) : (
+          `[Source ${part}]`
+        );
+      })}
+    </div>
+  );
+}
+
+function SourceItem({
+  messageId,
+  source,
+}: {
+  messageId: string;
+  source: Source;
+}) {
+  const title = (
+    <>
+      <FileText size={14} />
+      <span>
+        {source.citation !== undefined && <b>Source {source.citation} · </b>}
+        {source.doc_title}
+        {source.section ? ` · ${source.section}` : ""}
+        {source.pages ? ` · p. ${source.pages}` : ""}
+      </span>
+    </>
+  );
+  if (source.citation === undefined || !source.text)
+    return <li className="attachment">{title}</li>; // chats saved before passages were returned
+  return (
+    <li>
+      <details
+        className="source-panel"
+        id={sourceId(messageId, source.citation)}
+      >
+        <summary className="attachment">{title}</summary>
+        <blockquote className="source-text">{source.text}</blockquote>
+      </details>
+    </li>
+  );
+}
+
+export function Conversation({
+  messages,
+  thinking,
+  onNotify,
+}: {
+  messages: Message[];
+  thinking: boolean;
+  onNotify: (message: string) => void;
+}) {
   const end = useRef<HTMLDivElement>(null);
-  useEffect(() => { end.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [messages, thinking]);
-  return <div className="conversation-scroll"><div className="conversation-messages">
-    {messages.map((message, index) => <article key={message.id} className={`message message-${message.role}`} aria-label={message.role === "user" ? "Your message" : "Assistant response"}>
-      {message.attachments?.length ? <div className="message-attachments">{message.attachments.map((file, i) => <span className="attachment" key={i}><FileText size={14} />{file.name}</span>)}</div> : null}
-      <div className="message-content">{message.content}</div>
-      {message.role === "assistant" && <><div className="message-actions">
-        <IconButton label="Copy response" onClick={async () => { try { await navigator.clipboard.writeText(message.content); onNotify("Response copied."); } catch { onNotify("Could not copy. Select the response text to copy it."); } }}><Copy size={14} /></IconButton>
-        <IconButton label="Good response" aria-pressed={message.feedback === "up"} className={message.feedback === "up" ? "selected" : ""} onClick={() => onFeedback(message.id, "up")}><ThumbsUp size={14} /></IconButton>
-        <IconButton label="Poor response" aria-pressed={message.feedback === "down"} className={message.feedback === "down" ? "selected" : ""} onClick={() => onFeedback(message.id, "down")}><ThumbsDown size={14} /></IconButton>
-        {index === messages.length - 1 && <IconButton label="Regenerate response" disabled={thinking} onClick={onRetry}><RotateCcw size={14} /></IconButton>}
-      </div><Brand small /></>}
-    </article>)}
-    {thinking && <div className="thinking" role="status" aria-label="Thinking"><span /><span /><span /><span className="sr-only">Thinking...</span></div>}
-    <div ref={end} />
-  </div></div>;
+  useEffect(() => {
+    end.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [messages, thinking]);
+  return (
+    <div className="conversation-scroll">
+      <div className="conversation-messages">
+        {messages.map((message) => (
+          <article
+            key={message.id}
+            className={`message message-${message.role}${message.error ? " message-error" : ""}`}
+            aria-label={
+              message.role === "user" ? "Your message" : "Assistant response"
+            }
+          >
+            {message.attachments?.length ? (
+              <div className="message-attachments">
+                {message.attachments.map((file, i) => (
+                  <span className="attachment" key={i}>
+                    <FileText size={14} />
+                    {file.name}
+                  </span>
+                ))}
+              </div>
+            ) : null}
+            {message.role === "assistant" && message.sources?.length ? (
+              <AnswerText message={message} />
+            ) : (
+              <div className="message-content">{message.content}</div>
+            )}
+            {message.sources?.length ? (
+              <ul className="message-sources" aria-label="Sources">
+                {message.sources.map((source, i) => (
+                  <SourceItem
+                    key={source.citation ?? `i${i}`}
+                    messageId={message.id}
+                    source={source}
+                  />
+                ))}
+              </ul>
+            ) : null}
+            {message.role === "assistant" && (
+              <>
+                <div className="message-actions">
+                  <IconButton
+                    label="Copy response"
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(message.content);
+                        onNotify("Response copied.");
+                      } catch {
+                        onNotify(
+                          "Could not copy. Select the response text to copy it.",
+                        );
+                      }
+                    }}
+                  >
+                    <Copy size={14} />
+                  </IconButton>
+                </div>
+                <Brand small />
+              </>
+            )}
+          </article>
+        ))}
+        {thinking && (
+          <div className="thinking" role="status" aria-label="Thinking">
+            <span />
+            <span />
+            <span />
+            <span className="sr-only">Thinking...</span>
+          </div>
+        )}
+        <div ref={end} />
+      </div>
+    </div>
+  );
 }
