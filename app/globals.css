@@ -38,10 +38,13 @@ body {
   height: 100%;
   margin: 0;
 }
+/* Khmer fonts are named explicitly (macOS, Windows, Noto) so Khmer never falls back to empty boxes. */
 body {
-  font-family: Arial, Helvetica, sans-serif;
+  font-family:
+    Arial, Helvetica, "Khmer Sangam MN", "Khmer MN", "Khmer UI",
+    "Leelawadee UI", "Noto Sans Khmer", sans-serif;
   background: #1f1f1e;
-  font-size: 14px;
+  font-size: 16px;
   -webkit-font-smoothing: antialiased;
 }
 button,
@@ -186,11 +189,11 @@ svg {
   align-items: center;
   gap: 3px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 13px;
   padding: 5px 10px;
 }
 .sidebar-empty {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--muted);
   line-height: 1.6;
   margin: 5px 10px;
@@ -205,7 +208,7 @@ svg {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 13px;
+  font-size: 15px;
 }
 .account-row {
   margin-top: auto;
@@ -220,25 +223,9 @@ svg {
   align-items: center;
   gap: 9px;
   height: 33px;
-  font-size: 13px;
+  font-size: 15px;
   padding-right: 6px;
   border-radius: 5px;
-}
-.avatar {
-  width: 24px;
-  height: 24px;
-  flex-shrink: 0;
-  display: inline-block;
-  border-radius: 50%;
-  background: conic-gradient(
-    from 0deg,
-    #bbcdb5 0deg 90deg,
-    #d0ddc7 90deg 270deg,
-    #9eb39c 270deg 360deg
-  );
-}
-.account-name .muted {
-  margin-left: 4px;
 }
 .sidebar.is-collapsed {
   width: 65px;
@@ -299,8 +286,10 @@ svg {
   margin-bottom: 26px;
 }
 .greeting h1 {
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: 40px;
+  font-family:
+    Georgia, "Times New Roman", "Khmer MN", "Khmer Sangam MN", "Khmer UI",
+    "Leelawadee UI", "Noto Serif Khmer", "Noto Sans Khmer", serif;
+  font-size: 44px;
   font-weight: 400;
   line-height: 1.2;
   letter-spacing: -0.7px;
@@ -348,7 +337,7 @@ svg {
   min-height: 41px;
   max-height: 180px;
   padding: 1px 0 7px;
-  font-size: 15px;
+  font-size: 17px;
   line-height: 1.6;
 }
 .composer textarea::placeholder {
@@ -402,7 +391,7 @@ svg {
   align-items: center;
   padding: 5px 8px;
   border-radius: 6px;
-  font-size: 12px;
+  font-size: 14px;
   color: var(--muted);
   background: var(--surface-hover);
   white-space: nowrap;
@@ -442,7 +431,7 @@ svg {
   align-items: center;
   width: 100%;
   text-align: left;
-  font-size: 12px;
+  font-size: 14px;
   line-height: 1.35;
   border-radius: 5px;
   min-height: 30px;
@@ -466,7 +455,7 @@ svg {
 }
 .menu-caption {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 14px;
   padding: 6px 8px;
 }
 .selection-dot {
@@ -497,7 +486,7 @@ svg {
   align-items: center;
   gap: 7px;
   padding: 5px 3px;
-  font-size: 13px;
+  font-size: 15px;
 }
 .conversation-title svg {
   color: var(--muted);
@@ -525,22 +514,116 @@ svg {
   background: var(--bubble);
   padding: 11px 16px;
   border-radius: 17px;
-  font-size: 14px;
+  font-size: 16px;
   max-width: 88%;
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 .message-assistant .message-content {
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: 17px;
+  font-family:
+    Georgia, "Times New Roman", "Khmer MN", "Khmer Sangam MN", "Khmer UI",
+    "Leelawadee UI", "Noto Serif Khmer", "Noto Sans Khmer", serif;
+  font-size: 19px;
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+/* Markdown answers: normal wrapping (the Markdown sets the line breaks) and compact spacing. */
+.message-assistant .markdown {
+  white-space: normal;
+}
+.markdown > :first-child {
+  margin-top: 0;
+}
+.markdown > :last-child {
+  margin-bottom: 0;
+}
+.markdown p,
+.markdown ul,
+.markdown ol,
+.markdown table,
+.markdown blockquote,
+.markdown pre {
+  margin: 0 0 12px;
+}
+.markdown ul,
+.markdown ol {
+  padding-left: 26px;
+}
+.markdown ul {
+  list-style: disc;
+}
+.markdown ol {
+  list-style: decimal;
+}
+.markdown li {
+  margin: 3px 0;
+}
+.markdown li > ul,
+.markdown li > ol {
+  margin: 3px 0 0;
+}
+.markdown h1,
+.markdown h2,
+.markdown h3,
+.markdown h4 {
+  font-size: 20px;
+  font-weight: 700;
+  margin: 18px 0 8px;
+}
+.markdown strong {
+  font-weight: 700;
+}
+.markdown a {
+  color: var(--blue);
+  text-decoration: underline;
+}
+.markdown code {
+  font:
+    15px/1.4 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+  background: var(--surface-hover);
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+.markdown pre {
+  background: var(--surface-hover);
+  border-radius: 8px;
+  padding: 10px 12px;
+  overflow-x: auto;
+}
+.markdown pre code {
+  background: none;
+  padding: 0;
+}
+.markdown blockquote {
+  border-left: 2px solid var(--border);
+  padding-left: 12px;
+  color: var(--muted);
+}
+.markdown table {
+  border-collapse: collapse;
+  font-size: 16px;
+  display: block;
+  overflow-x: auto;
+}
+.markdown th,
+.markdown td {
+  border: 1px solid var(--border);
+  padding: 5px 10px;
+  text-align: left;
+}
+.markdown hr {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 16px 0;
+}
 .message-error .message-content {
   font-family: inherit;
-  font-size: 14px;
+  font-size: 16px;
   color: var(--danger);
 }
 .message-sources {
@@ -572,7 +655,7 @@ svg {
   padding: 8px 12px;
   border-left: 2px solid var(--border);
   color: var(--muted);
-  font-size: 13px;
+  font-size: 15px;
   line-height: 1.55;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -620,7 +703,7 @@ svg {
 }
 .conversation-composer .composer textarea {
   min-height: 25px;
-  font-size: 14px;
+  font-size: 16px;
 }
 .conversation-composer .composer-toolbar {
   margin-top: 0;
@@ -634,7 +717,7 @@ svg {
   margin-right: 6px;
   border: 0;
   border-radius: 7px;
-  font-size: 12px;
+  font-size: 14px;
   color: var(--muted);
   background: transparent;
   cursor: pointer;
@@ -651,29 +734,75 @@ svg {
 }
 .model-option small {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 13px;
 }
 .process-time {
   margin-top: 12px;
   padding: 8px 10px;
+  max-width: 460px;
   border-left: 2px solid var(--surface-hover);
-  font-size: 12px;
+  font-size: 14px;
   color: var(--muted);
 }
-.process-time ul {
-  margin: 0;
-  padding-left: 16px;
-  list-style: disc;
+.process-time-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+  border-radius: 4px;
 }
-.process-time p {
+.process-time-title::-webkit-details-marker {
+  display: none;
+}
+.process-time-title:hover {
+  color: var(--text);
+}
+.process-time-title:focus-visible {
+  outline: 2px solid var(--muted);
+  outline-offset: 2px;
+}
+.process-time-title svg {
+  flex-shrink: 0;
+  transition: transform 150ms ease;
+}
+.process-time[open] .process-time-title {
+  margin-bottom: 4px;
+}
+.process-time[open] .process-time-title svg {
+  transform: rotate(90deg);
+}
+.process-time ol {
+  margin: 0;
+  padding-left: 18px;
+}
+.process-time li {
+  padding: 1px 0;
+}
+.process-time li > span:first-child {
+  display: inline;
+}
+.process-time li small {
+  font-size: inherit;
+  opacity: 0.8;
+}
+.process-time-value {
+  float: right;
+  margin-left: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.process-time-note {
+  clear: both;
   margin: 4px 0 0;
-  font-size: 10px;
+  font-size: 12px;
   font-style: italic;
 }
 .demo-note {
   color: var(--muted);
   text-align: center;
-  font-size: 10px;
+  font-size: 12px;
   padding-top: 8px;
   margin: 0;
 }
@@ -710,7 +839,7 @@ svg {
   border: 1px solid var(--border);
   border-radius: 7px;
   padding: 4px 7px;
-  font-size: 12px;
+  font-size: 14px;
   color: var(--muted);
   max-width: 100%;
   overflow-wrap: anywhere;
@@ -733,7 +862,7 @@ svg {
   padding: 8px 12px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  font-size: 13px;
+  font-size: 15px;
   min-height: 34px;
 }
 .outline-button:hover {
@@ -778,13 +907,15 @@ svg {
   animation: appear 0.15s ease-out;
 }
 .modal h2 {
-  font-family: Georgia, "Times New Roman", serif;
+  font-family:
+    Georgia, "Times New Roman", "Khmer MN", "Khmer Sangam MN", "Khmer UI",
+    "Leelawadee UI", "Noto Serif Khmer", "Noto Sans Khmer", serif;
   font-weight: 400;
-  font-size: 24px;
+  font-size: 27px;
 }
 .field-label {
   display: block;
-  font-size: 12px;
+  font-size: 14px;
   margin: 22px 0 9px;
 }
 .text-input {
@@ -794,7 +925,7 @@ svg {
   border-radius: 7px;
   background: var(--surface);
   padding: 10px 12px;
-  font-size: 14px;
+  font-size: 16px;
 }
 .modal-actions {
   display: flex;
@@ -803,7 +934,7 @@ svg {
   margin-top: 25px;
 }
 .dialog-description {
-  font-size: 14px;
+  font-size: 16px;
   color: var(--muted);
   line-height: 1.65;
   margin-top: 18px;
@@ -815,8 +946,10 @@ svg {
   margin-top: 24px;
 }
 .about-brand h3 {
-  font-size: 23px;
-  font-family: Georgia, serif;
+  font-size: 26px;
+  font-family:
+    Georgia, "Khmer MN", "Khmer Sangam MN", "Khmer UI", "Leelawadee UI",
+    "Noto Serif Khmer", "Noto Sans Khmer", serif;
 }
 .toast {
   position: fixed;
@@ -834,7 +967,7 @@ svg {
   border-radius: 10px;
   box-shadow: var(--shadow);
   max-width: calc(100vw - 32px);
-  font-size: 13px;
+  font-size: 15px;
   line-height: 1.5;
 }
 .mobile-menu,
@@ -875,7 +1008,7 @@ svg {
 }
 @media (max-width: 1100px) {
   body {
-    font-size: 12px;
+    font-size: 14px;
   }
   .workspace {
     padding: 8px 8px 8px 0;
@@ -896,16 +1029,16 @@ svg {
     margin-top: 20px;
   }
   .sidebar-empty {
-    font-size: 11px;
+    font-size: 13px;
   }
   .chat-link {
-    font-size: 12px;
+    font-size: 14px;
   }
   .home-content {
     width: min(570px, calc(100% - 80px));
   }
   .greeting h1 {
-    font-size: 35px;
+    font-size: 40px;
   }
   .greeting {
     gap: 12px;
@@ -922,7 +1055,7 @@ svg {
     border-radius: 5px;
   }
   .composer textarea {
-    font-size: 14px;
+    font-size: 16px;
   }
 }
 @media (max-width: 700px) {
@@ -988,7 +1121,7 @@ svg {
     gap: 10px;
   }
   .greeting h1 {
-    font-size: 31px;
+    font-size: 35px;
   }
   .brand {
     width: 28px;
@@ -1005,7 +1138,7 @@ svg {
     padding: 12px;
   }
   .composer textarea {
-    font-size: 16px;
+    font-size: 18px;
     min-height: 43px;
   }
   .composer-toolbar {
@@ -1016,7 +1149,7 @@ svg {
     gap: 5px;
   }
   .tool-chip {
-    font-size: 10px;
+    font-size: 12px;
     padding: 4px 6px;
   }
   .conversation-scroll {
@@ -1027,13 +1160,13 @@ svg {
     padding-bottom: max(10px, env(safe-area-inset-bottom));
   }
   .conversation-composer .composer textarea {
-    font-size: 16px;
+    font-size: 18px;
   }
   .message-assistant .message-content {
-    font-size: 16px;
+    font-size: 18px;
   }
   .message-user .message-content {
-    font-size: 14px;
+    font-size: 16px;
   }
   .toast {
     bottom: 24px;

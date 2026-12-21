@@ -1,4 +1,4 @@
-import type { Provider, Source, Timings } from "@/lib/types";
+import type { Provider, RetrievalStats, Source, Timings } from "@/lib/types";
 
 // The browser calls this app's own API routes (app/api/rag/*), which forward to the RAG backend at
 // RAG_API_URL (see lib/backend.ts). NEXT_PUBLIC_API_BASE can point elsewhere, e.g. a gateway.
@@ -9,6 +9,7 @@ export type Answer = {
   sources: Source[];
   provider?: Provider;
   timings?: Timings;
+  retrieval?: RetrievalStats;
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -36,7 +37,19 @@ export function isTimings(value: unknown): value is Timings {
     isRecord(value) &&
     typeof value.retrieval_seconds === "number" &&
     (value.llm_seconds === null || typeof value.llm_seconds === "number") &&
-    optional(value.total_seconds, "number")
+    optional(value.total_seconds, "number") &&
+    optional(value.embedding_seconds, "number") &&
+    optional(value.search_seconds, "number") &&
+    optional(value.filter_seconds, "number")
+  );
+}
+export function isRetrievalStats(value: unknown): value is RetrievalStats {
+  return (
+    isRecord(value) &&
+    typeof value.candidates === "number" &&
+    typeof value.kept === "number" &&
+    typeof value.threshold === "number" &&
+    optional(value.top_score, "number")
   );
 }
 function isAnswer(value: unknown): value is Answer {
@@ -46,7 +59,8 @@ function isAnswer(value: unknown): value is Answer {
     Array.isArray(value.sources) &&
     value.sources.every(isSource) &&
     (value.provider === undefined || isProvider(value.provider)) &&
-    (value.timings === undefined || isTimings(value.timings))
+    (value.timings === undefined || isTimings(value.timings)) &&
+    (value.retrieval === undefined || isRetrievalStats(value.retrieval))
   );
 }
 

@@ -2,7 +2,10 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 
 export function Brand({ small = false }: { small?: boolean }) {
-  return <span className={`brand ${small ? "brand-small" : ""}`} aria-label="Sokha"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 18V7h9" stroke="white" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" /><circle cx="15.5" cy="14" r="2.3" fill="white" /></svg></span>;
+  // A lotus: Sokha (សុខ) means peace and well-being. The gaps between petals are cut out with a
+  // mask, so the blue background shows through in both themes (no outline colour to keep in sync).
+  const mask = "lotus" + useId().replace(/[^a-zA-Z0-9_-]/g, "");
+  return <span className={`brand ${small ? "brand-small" : ""}`} aria-label="Sokha"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><mask id={mask} maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><g fill="white" stroke="black" strokeWidth="1.1" strokeLinejoin="round"><path d="M12 17.4C7.2 18.2 3 15.9 1.8 11.6c4-.2 7.8 1.9 10.2 5.8Z" /><path d="M12 17.4c4.8.8 9-1.5 10.2-5.8-4-.2-7.8 1.9-10.2 5.8Z" /><path d="M12 17.4C7.4 16 5.6 11.6 6.2 6.6c3.6 1.8 5.8 5.6 5.8 10.8Z" /><path d="M12 17.4c4.6-1.4 6.4-5.8 5.8-10.8-3.6 1.8-5.8 5.6-5.8 10.8Z" /><path d="M12 2.6c3.4 3.6 3.8 9.6 0 14.8-3.8-5.2-3.4-11.2 0-14.8Z" /></g><path d="M5.6 20.6c4.2 1.3 8.6 1.3 12.8 0" stroke="white" strokeWidth="1.9" strokeLinecap="round" /></mask><rect width="24" height="24" fill="white" mask={`url(#${mask})`} /></svg></span>;
 }
 
 export function IconButton({ label, children, className = "", ...props }: React.ButtonHTMLAttributes<HTMLButtonElement> & { label: string; children: ReactNode }) {
