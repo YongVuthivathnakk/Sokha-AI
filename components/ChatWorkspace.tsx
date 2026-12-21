@@ -18,6 +18,7 @@ import {
   askQuestion,
   isProvider,
   isSource,
+  isRetrievalStats,
   isTimings,
 } from "@/lib/api";
 
@@ -46,7 +47,8 @@ function isMessage(value: unknown): value is Message {
       (Array.isArray(value.sources) && value.sources.every(isSource))) &&
     (value.error === undefined || typeof value.error === "boolean") &&
     (value.provider === undefined || isProvider(value.provider)) &&
-    (value.timings === undefined || isTimings(value.timings))
+    (value.timings === undefined || isTimings(value.timings)) &&
+    (value.retrieval === undefined || isRetrievalStats(value.retrieval))
   );
 }
 function isChat(value: unknown): value is Record<string, unknown> & {
@@ -82,6 +84,7 @@ function toChat(value: {
         error,
         provider,
         timings,
+        retrieval,
       }) => ({
         id,
         role,
@@ -91,6 +94,7 @@ function toChat(value: {
         ...(error ? { error } : {}),
         ...(provider ? { provider } : {}),
         ...(timings ? { timings } : {}),
+        ...(retrieval ? { retrieval } : {}),
       }),
     ),
   };
@@ -210,6 +214,7 @@ export default function ChatWorkspace() {
         ...(result.sources.length ? { sources: result.sources } : {}),
         provider: result.provider ?? model,
         ...(result.timings ? { timings: result.timings } : {}),
+        ...(result.retrieval ? { retrieval: result.retrieval } : {}),
       };
     } catch (error) {
       if (controller.signal.aborted) return;
@@ -293,7 +298,7 @@ export default function ChatWorkspace() {
           onSelect={(id) => open(id)}
           onTheme={() => setTheme(theme === "dark" ? "light" : "dark")}
           onDeleteAll={() => showDialog("delete-all")}
-          onDevices={() => showDialog("about")}
+          onAbout={() => showDialog("about")}
         />
         <main className={`main-panel ${active ? "has-conversation" : ""}`}>
           <header className="main-header">
@@ -380,7 +385,7 @@ export default function ChatWorkspace() {
             <div className="home-content">
               <div className="greeting">
                 <Brand />
-                <h1>Back at it, Ann</h1>
+                <h1>Back at it</h1>
               </div>
               <Composer
                 key={`new-${draftVersion}`}

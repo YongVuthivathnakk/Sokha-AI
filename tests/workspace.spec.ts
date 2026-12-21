@@ -39,9 +39,7 @@ async function mockApi(page: Page, status = 200, body: unknown = ANSWER) {
 test.beforeEach(async ({ page }) => {
   await mockApi(page);
   await page.goto("/");
-  await expect(
-    page.getByRole("heading", { name: "Back at it, Ann" }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Back at it" })).toBeVisible();
 });
 
 test("landing themes and sidebar persist", async ({ page }) => {
@@ -174,9 +172,7 @@ test("conversation thinks, replies, can be renamed and deleted", async ({
   await page
     .getByRole("button", { name: "Delete conversation", exact: true })
     .click();
-  await expect(
-    page.getByRole("heading", { name: "Back at it, Ann" }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Back at it" })).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Interface ideas", exact: true }),
   ).toHaveCount(0);
@@ -191,7 +187,13 @@ test("stop response, delete all and menu keyboard access", async ({ page }) => {
   await expect(
     page.getByRole("article", { name: "Assistant response" }),
   ).toHaveCount(1);
-  await page.getByRole("button", { name: "Account", exact: true }).focus();
+  await page
+    .getByRole("button", { name: "About this workspace", exact: true })
+    .click();
+  await expect(page.getByRole("dialog")).toContainText("Your workspace");
+  await page.getByRole("button", { name: "Got it", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByRole("button", { name: "Settings", exact: true }).focus();
   await page.keyboard.press("ArrowDown");
   await expect(
     page.getByRole("button", { name: "Light mode", exact: true }),
@@ -202,9 +204,7 @@ test("stop response, delete all and menu keyboard access", async ({ page }) => {
   await page
     .getByRole("button", { name: "Delete all chats", exact: true })
     .click();
-  await expect(
-    page.getByRole("heading", { name: "Back at it, Ann" }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Back at it" })).toBeVisible();
   await expect(page.locator(".chat-link")).toHaveCount(0);
 });
 
@@ -230,9 +230,7 @@ test("mobile sidebar and layout", async ({ page }) => {
     .getByRole("button", { name: "New", exact: true })
     .click();
   await expect(page.getByRole("complementary")).not.toHaveClass(/mobile-open/);
-  await expect(
-    page.getByRole("heading", { name: "Back at it, Ann" }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Back at it" })).toBeVisible();
 });
 
 test("question is sent through the gateway and sources are shown", async ({
@@ -267,19 +265,58 @@ test("question is sent through the gateway and sources are shown", async ({
   await expect(passage).toBeVisible();
 });
 
+test("answers are rendered as Markdown with citation buttons", async ({
+  page,
+}) => {
+  await mockApi(page, 200, {
+    ...ANSWER,
+    answer:
+      "Plans:\n\n* **VIP monthly:** $5\n* **VIP yearly:** $30 [Source 3]\n\n1. Sign up\n2. Pay\n\nLine one\nLine two [Source 9] <b>raw</b> ![x](https://example.com/x.png)",
+  });
+  await send(page, "Plans?");
+  await finished(page);
+  const answer = page
+    .getByRole("article", { name: "Assistant response" })
+    .locator(".markdown");
+  await expect(answer.locator("ul > li")).toHaveText([
+    "VIP monthly: $5",
+    /^VIP yearly: \$30/,
+  ]);
+  await expect(answer.locator("strong").first()).toHaveText("VIP monthly:");
+  await expect(answer.locator("ol > li")).toHaveText(["Sign up", "Pay"]);
+  await expect(answer.locator("br")).toHaveCount(1); // single line break kept
+  await expect(answer).toContainText("[Source 9]"); // unknown citation stays text
+  await expect(answer).toContainText("<b>raw</b>"); // raw HTML is shown, not rendered
+  await expect(answer.locator("b, img")).toHaveCount(0);
+  await answer
+    .getByRole("button", { name: "Show source 3", exact: true })
+    .click();
+  await expect(
+    page.getByText("Pricing: WERead VIP subscription is $30/year or $5/month."),
+  ).toBeVisible();
+});
+
 test("model option is sent and processing times are shown", async ({
   page,
 }) => {
   await mockApi(page, 200, {
     ...ANSWER,
     provider: "local",
-    timings: { retrieval_seconds: 67, llm_seconds: 6.7, total_seconds: 73.7 },
+    timings: {
+      embedding_seconds: 0.1204,
+      search_seconds: 0.0042,
+      retrieval_seconds: 0.125,
+      filter_seconds: 0.00002,
+      llm_seconds: 6.7,
+      total_seconds: 6.9,
+    },
+    retrieval: { candidates: 4, kept: 2, threshold: 0.45, top_score: 0.7467 },
   });
   await page.getByRole("button", { name: "Choose model", exact: true }).click();
-  await page.getByRole("button", { name: /Local LLM/ }).click();
+  await page.getByRole("button", { name: /Qwen3\.5:4b/ }).click();
   await expect(
     page.getByRole("button", { name: "Choose model", exact: true }),
-  ).toHaveText("Local LLM");
+  ).toHaveText("Qwen3.5:4b");
   const request = page.waitForRequest("**/api/rag/ask");
   await send(page, "How much is WERead VIP?");
   expect((await request).postDataJSON()).toEqual({
@@ -287,20 +324,38 @@ test("model option is sent and processing times are shown", async ({
     provider: "local",
   });
   await finished(page);
+  // The IR pipeline is a dropdown: closed by default, the summary shows the total.
   const times = page.getByLabel("Processing time");
-  await expect(times).toContainText("Processing time (Local LLM): 73.7s");
-  await expect(times).toHaveAttribute("title", "Retrieval: 67.0s · LLM: 6.70s");
+  const summary = times.getByText("IR pipeline (Qwen3.5:4b) · total 6.90s");
+  await expect(summary).toBeVisible();
+  const steps = times.getByRole("listitem");
+  await expect(steps.first()).toBeHidden();
+  await summary.click();
+  // Each IR stage is listed in the order it ran.
+  await expect(steps.first()).toBeVisible();
+  await expect(steps).toHaveText([
+    /Query embedding.*120 ms/,
+    /Vector search · top 4 by cosine similarity.*4 ms/,
+    /Relevance filter · 2 of 4 passages ≥ 0\.45 · best 0\.75.*<1 ms/,
+    /Answer generation · Qwen3\.5:4b.*6\.70s/,
+  ]);
   await expect(times).toContainText("demo purposes only");
+  await summary.click();
+  await expect(steps.first()).toBeHidden(); // clicking again closes it
+  await summary.focus();
+  await page.keyboard.press("Enter");
+  await expect(steps.first()).toBeVisible(); // keyboard works too
   await page.reload();
   await page
     .getByRole("button", { name: "How much is WERead VIP?", exact: true })
     .click();
-  await expect(page.getByLabel("Processing time")).toContainText(
-    "Processing time (Local LLM): 73.7s",
-  );
+  await page.getByText("IR pipeline (Qwen3.5:4b) · total 6.90s").click(); // closed again after reload
+  await expect(
+    page.getByLabel("Processing time").getByRole("listitem"),
+  ).toHaveCount(4); // the stages are saved with the chat
   await expect(
     page.getByRole("button", { name: "Choose model", exact: true }),
-  ).toHaveText("Local LLM");
+  ).toHaveText("Qwen3.5:4b");
 });
 
 test("backend and gateway errors are shown in the conversation", async ({
@@ -344,6 +399,14 @@ test("saved data from the previous version still loads", async ({ page }) => {
             incognito: false,
             messages: [
               { id: "m1", role: "user", content: "Hi", feedback: "up" },
+              {
+                id: "m2",
+                role: "assistant",
+                content: "Hello",
+                provider: "gemini",
+                // saved before the per-stage timings existed
+                timings: { retrieval_seconds: 0.5, llm_seconds: 1.25 },
+              },
             ],
           },
           { id: 1, title: null },
@@ -362,6 +425,12 @@ test("saved data from the previous version still loads", async ({ page }) => {
   await expect(
     page.getByRole("article", { name: "Your message" }),
   ).toContainText("Hi");
+  await page
+    .getByText("IR pipeline (Gemini 3.5 Flash-Lite) · total 1.75s")
+    .click();
+  await expect(
+    page.getByLabel("Processing time").getByRole("listitem"),
+  ).toHaveText([/Retrieval.*500 ms/, /Answer generation · Gemini.*1\.25s/]);
   const saved = await page.evaluate(() =>
     localStorage.getItem("sokha-workspace-v1"),
   );
