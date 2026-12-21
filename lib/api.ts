@@ -1,10 +1,15 @@
-import type { Source } from "@/lib/types";
+import type { Provider, Source, Timings } from "@/lib/types";
 
 // The browser calls this app's own API routes (app/api/rag/*), which forward to the RAG backend at
 // RAG_API_URL (see lib/backend.ts). NEXT_PUBLIC_API_BASE can point elsewhere, e.g. a gateway.
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? "/api/rag";
 
-export type Answer = { answer: string; sources: Source[] };
+export type Answer = {
+  answer: string;
+  sources: Source[];
+  provider?: Provider;
+  timings?: Timings;
+};
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -23,12 +28,25 @@ export function isSource(value: unknown): value is Source {
     optional(value.text, "string")
   );
 }
+export function isProvider(value: unknown): value is Provider {
+  return value === "gemini" || value === "local";
+}
+export function isTimings(value: unknown): value is Timings {
+  return (
+    isRecord(value) &&
+    typeof value.retrieval_seconds === "number" &&
+    (value.llm_seconds === null || typeof value.llm_seconds === "number") &&
+    optional(value.total_seconds, "number")
+  );
+}
 function isAnswer(value: unknown): value is Answer {
   return (
     isRecord(value) &&
     typeof value.answer === "string" &&
     Array.isArray(value.sources) &&
-    value.sources.every(isSource)
+    value.sources.every(isSource) &&
+    (value.provider === undefined || isProvider(value.provider)) &&
+    (value.timings === undefined || isTimings(value.timings))
   );
 }
 
@@ -48,6 +66,7 @@ function errorMessage(status: number, data: unknown) {
 
 export async function askQuestion(
   question: string,
+  provider: Provider,
   signal: AbortSignal,
 ): Promise<Answer> {
   let response: Response;
@@ -55,7 +74,7 @@ export async function askQuestion(
     response = await fetch(`${API_BASE}/ask`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ question }),
+      body: JSON.stringify({ question, provider }),
       signal,
     });
   } catch (error) {

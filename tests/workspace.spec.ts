@@ -242,6 +242,7 @@ test("question is sent through the gateway and sources are shown", async ({
   await send(page, "  How much is WERead VIP?  ");
   expect((await request).postDataJSON()).toEqual({
     question: "How much is WERead VIP?",
+    provider: "gemini",
   });
   await finished(page);
   const sources = page.getByRole("list", { name: "Sources" });
@@ -264,6 +265,42 @@ test("question is sent through the gateway and sources are shown", async ({
     .getByRole("button", { name: "Show source 3", exact: true })
     .click();
   await expect(passage).toBeVisible();
+});
+
+test("model option is sent and processing times are shown", async ({
+  page,
+}) => {
+  await mockApi(page, 200, {
+    ...ANSWER,
+    provider: "local",
+    timings: { retrieval_seconds: 67, llm_seconds: 6.7, total_seconds: 73.7 },
+  });
+  await page.getByRole("button", { name: "Choose model", exact: true }).click();
+  await page.getByRole("button", { name: /Local LLM/ }).click();
+  await expect(
+    page.getByRole("button", { name: "Choose model", exact: true }),
+  ).toHaveText("Local LLM");
+  const request = page.waitForRequest("**/api/rag/ask");
+  await send(page, "How much is WERead VIP?");
+  expect((await request).postDataJSON()).toEqual({
+    question: "How much is WERead VIP?",
+    provider: "local",
+  });
+  await finished(page);
+  const times = page.getByLabel("Processing time");
+  await expect(times).toContainText("Processing time (Local LLM): 73.7s");
+  await expect(times).toHaveAttribute("title", "Retrieval: 67.0s · LLM: 6.70s");
+  await expect(times).toContainText("demo purposes only");
+  await page.reload();
+  await page
+    .getByRole("button", { name: "How much is WERead VIP?", exact: true })
+    .click();
+  await expect(page.getByLabel("Processing time")).toContainText(
+    "Processing time (Local LLM): 73.7s",
+  );
+  await expect(
+    page.getByRole("button", { name: "Choose model", exact: true }),
+  ).toHaveText("Local LLM");
 });
 
 test("backend and gateway errors are shown in the conversation", async ({
