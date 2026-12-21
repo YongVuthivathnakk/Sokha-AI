@@ -11,8 +11,16 @@ import {
   type Attachment,
   type Chat,
   type Message,
+  type Provider,
 } from "@/lib/types";
-import { AskError, askQuestion, isSource } from "@/lib/api";
+import {
+  AskError,
+  askQuestion,
+  isProvider,
+  isSource,
+  isRetrievalStats,
+  isTimings,
+} from "@/lib/api";
 
 type Dialog = "rename" | "delete" | "delete-all" | "about" | null;
 
@@ -37,7 +45,10 @@ function isMessage(value: unknown): value is Message {
         value.attachments.every(isAttachment))) &&
     (value.sources === undefined ||
       (Array.isArray(value.sources) && value.sources.every(isSource))) &&
-    (value.error === undefined || typeof value.error === "boolean")
+    (value.error === undefined || typeof value.error === "boolean") &&
+    (value.provider === undefined || isProvider(value.provider)) &&
+    (value.timings === undefined || isTimings(value.timings)) &&
+    (value.retrieval === undefined || isRetrievalStats(value.retrieval))
   );
 }
 function isChat(value: unknown): value is Record<string, unknown> & {
@@ -64,13 +75,26 @@ function toChat(value: {
     id: value.id,
     title: value.title,
     messages: value.messages.map(
-      ({ id, role, content, attachments, sources, error }) => ({
+      ({
+        id,
+        role,
+        content,
+        attachments,
+        sources,
+        error,
+        provider,
+        timings,
+        retrieval,
+      }) => ({
         id,
         role,
         content,
         ...(attachments ? { attachments } : {}),
         ...(sources ? { sources } : {}),
         ...(error ? { error } : {}),
+        ...(provider ? { provider } : {}),
+        ...(timings ? { timings } : {}),
+        ...(retrieval ? { retrieval } : {}),
       }),
     ),
   };
@@ -78,6 +102,7 @@ function toChat(value: {
 
 export default function ChatWorkspace() {
   const [theme, setTheme] = useState<"dark" | "light">("dark");
+  const [provider, setProvider] = useState<Provider>("gemini");
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [chats, setChats] = useState<Chat[]>([]);
@@ -115,6 +140,7 @@ export default function ChatWorkspace() {
             setTheme(saved.theme);
           if (typeof saved.collapsed === "boolean")
             setCollapsed(saved.collapsed);
+          if (isProvider(saved.provider)) setProvider(saved.provider);
         }
       } catch {
         setToast(
@@ -136,7 +162,7 @@ export default function ChatWorkspace() {
     try {
       localStorage.setItem(
         STORAGE_KEY,
-        JSON.stringify({ chats, theme, collapsed }),
+        JSON.stringify({ chats, theme, collapsed, provider }),
       );
     } catch {
       queueMicrotask(() => {
@@ -145,7 +171,7 @@ export default function ChatWorkspace() {
         );
       });
     }
-  }, [chats, theme, collapsed, ready]);
+  }, [chats, theme, collapsed, provider, ready]);
   useEffect(() => {
     if (!toast) return;
     const timeout = setTimeout(() => setToast(""), 4500);
@@ -172,20 +198,23 @@ export default function ChatWorkspace() {
     setDraftVersion((value) => value + 1);
     open(null);
   }
-  // Browser → API gateway (/api/rag/ask) → RAG backend → vector DB + Gemini.
-  async function answer(id: string, question: string) {
+  // Browser → API gateway (/api/rag/ask) → RAG backend → vector DB + Gemini or a local LLM.
+  async function answer(id: string, question: string, model: Provider) {
     stop();
     setBusyId(id);
     const controller = new AbortController();
     request.current = controller;
     let reply: Message;
     try {
-      const result = await askQuestion(question, controller.signal);
+      const result = await askQuestion(question, model, controller.signal);
       reply = {
         id: crypto.randomUUID(),
         role: "assistant",
         content: result.answer,
         ...(result.sources.length ? { sources: result.sources } : {}),
+        provider: result.provider ?? model,
+        ...(result.timings ? { timings: result.timings } : {}),
+        ...(result.retrieval ? { retrieval: result.retrieval } : {}),
       };
     } catch (error) {
       if (controller.signal.aborted) return;
@@ -238,7 +267,7 @@ export default function ChatWorkspace() {
       setChats((previous) => [chat, ...previous]);
       open(id);
     }
-    void answer(id, text);
+    void answer(id, text, provider);
   }
   function removeActive() {
     if (active?.id === busyId) stop();
@@ -269,7 +298,7 @@ export default function ChatWorkspace() {
           onSelect={(id) => open(id)}
           onTheme={() => setTheme(theme === "dark" ? "light" : "dark")}
           onDeleteAll={() => showDialog("delete-all")}
-          onDevices={() => showDialog("about")}
+          onAbout={() => showDialog("about")}
         />
         <main className={`main-panel ${active ? "has-conversation" : ""}`}>
           <header className="main-header">
@@ -348,13 +377,15 @@ export default function ChatWorkspace() {
                 onSend={send}
                 onStop={stop}
                 onNotify={notify}
+                provider={provider}
+                onProviderChange={setProvider}
               />
             </>
           ) : (
             <div className="home-content">
               <div className="greeting">
                 <Brand />
-                <h1>Back at it, Ann</h1>
+                <h1>Back at it</h1>
               </div>
               <Composer
                 key={`new-${draftVersion}`}
@@ -363,6 +394,8 @@ export default function ChatWorkspace() {
                 onSend={send}
                 onStop={stop}
                 onNotify={notify}
+                provider={provider}
+                onProviderChange={setProvider}
               />
             </div>
           )}

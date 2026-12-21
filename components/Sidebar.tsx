@@ -1,11 +1,11 @@
 import { useState } from "react";
-import { Menu, PanelLeft, Plus, ChevronDown, Sun, Moon, Trash2, MonitorSmartphone } from "lucide-react";
+import { Menu, PanelLeft, Plus, ChevronDown, Sun, Moon, Trash2, Info, Settings } from "lucide-react";
 import { IconButton, MenuItem, Popover } from "./ui";
 import type { Chat } from "@/lib/types";
 
 type Props = {
   collapsed: boolean; mobileOpen: boolean; chats: Chat[]; activeId: string | null; theme: "dark" | "light";
-  onCollapse: () => void; onNew: () => void; onSelect: (id: string) => void; onTheme: () => void; onDeleteAll: () => void; onDevices: () => void;
+  onCollapse: () => void; onNew: () => void; onSelect: (id: string) => void; onTheme: () => void; onDeleteAll: () => void; onAbout: () => void;
 };
 
 export function Sidebar(props: Props) {
@@ -29,10 +29,10 @@ export function Sidebar(props: Props) {
         </section>
       </div>
       <div className="account-row">
-        <Popover label="Account" side="top" triggerClass="account-button" trigger={<><span className="avatar" /><span className="sidebar-expanded account-name">Ann <span className="muted">· Pro</span></span><ChevronDown size={13} className="sidebar-expanded muted" /></>}>
-          {close => <><div className="menu-caption">Ann · Pro plan</div><MenuItem onClick={() => { props.onTheme(); close(); }}>{props.theme === "dark" ? <Sun /> : <Moon />}{themeLabel}</MenuItem><div className="menu-divider" /><MenuItem danger onClick={() => { props.onDeleteAll(); close(); }}><Trash2 />Delete all chats</MenuItem></>}
+        <Popover label="Settings" side="top" triggerClass="account-button" trigger={<><Settings size={17} aria-hidden="true" /><span className="sidebar-expanded account-name">Settings</span><ChevronDown size={13} className="sidebar-expanded muted" /></>}>
+          {close => <><MenuItem onClick={() => { props.onTheme(); close(); }}>{props.theme === "dark" ? <Sun /> : <Moon />}{themeLabel}</MenuItem><div className="menu-divider" /><MenuItem danger onClick={() => { props.onDeleteAll(); close(); }}><Trash2 />Delete all chats</MenuItem></>}
         </Popover>
-        <IconButton label="About this workspace" className="sidebar-expanded" onClick={props.onDevices}><MonitorSmartphone size={16} /></IconButton>
+        <IconButton label="About this workspace" className="sidebar-expanded" onClick={props.onAbout}><Info size={16} /></IconButton>
       </div>
     </aside>
   </>;

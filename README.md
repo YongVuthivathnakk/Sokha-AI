@@ -1,66 +1,111 @@
 # Sokha AI
 
-A Next.js App Router, TypeScript and Tailwind CSS chat frontend. The app opens in dark mode and includes a light theme. This repository contains the complete application; run commands from this directory.
-
-For the full implementation history, migration details, validation results, Git workflow, and remaining work, see [Development handoff](DEVELOPMENT-HANDOFF.md).
+The chat frontend for Sokha AI, a Khmer/English assistant that answers from business documents. Built with Next.js (App Router), TypeScript and Tailwind CSS, using Bun. The app opens in dark mode and has a light theme. Run all commands from this directory.
 
 ## Run locally
 
-```powershell
+Start the backend first (in `Sokha-AI-backend`: `uvicorn api:app --reload --port 8000`), then:
+
+```zsh
 cd Sokha-AI
 bun install --frozen-lockfile
+cp .env.example .env.local      # RAG_API_URL=http://localhost:8000 by default
 bun run dev
 ```
 
-Open http://localhost:3000.
+Open http://localhost:3000. Check the connection with:
+
+```zsh
+curl http://localhost:3000/api/rag/ready   # {"status":"ready"} when the backend is up
+```
+
+If the backend is not running, the chat shows "The answer service is unavailable".
 
 ## Folders
 
 ```text
 Sokha-AI/
-  app/           App Router homepage, root layout, global styles and app icon
-  components/    Reusable sidebar, composer, conversation, projects and UI controls
-  lib/           Shared data types and initial projects
-  public/        Static assets
-  tests/         Browser interaction tests
+  app/
+    api/rag/[...path]/route.ts   Server-side proxy to the backend (allowlisted paths only)
+    layout.tsx, page.tsx         Document shell and homepage
+    globals.css                  All styles, both themes
+    icon.svg                     Browser-tab icon (lotus logo)
+  components/    Chat workspace, sidebar, composer, conversation and shared UI controls
+  lib/
+    api.ts       Browser calls to /api/rag and response validation
+    backend.ts   Server-only forwarding: backend URL, session cookie, timeout
+    types.ts     Shared types and the model list
+  tests/         Playwright browser tests
   bun.lock       The single dependency lockfile
 ```
 
-## Included interactions
+## Features
 
-- Dark/light themes with a toggle beside incognito, collapsible sidebar, mobile drawer, back/forward navigation.
-- New conversations, inline search with Ctrl/Cmd+K, pinned and recent chats.
-- Incognito mode with in-memory conversations excluded from browser storage.
-- Message entry, animated thinking, simulated streaming, stop and regenerate.
-- Copy response, thumbs up/down, rename, pin/unpin and deletion dialogs.
-- Attachment picker, removable attachment chips, research and web-search toggles.
-- Project selector, project creation, project conversations and project file lists.
-- Account menu with theme switching and delete-all confirmation.
-- Browser speech dictation where supported, with English/Khmer language selection.
-- Keyboard-operated popovers, focus-trapped dialogs and reduced-motion support.
+- **Answers from documents.** Each question goes to the RAG backend. `[Source N]` markers in an answer are buttons that open the cited passage, with its document, section and pages.
+- **Markdown answers.** Bold, bullet and numbered lists, headings, tables and code are formatted (`react-markdown` with `remark-gfm` and `remark-breaks`). Raw HTML from a model is shown as text, never run, and images are not loaded.
+- **Model picker.** Choose **Gemini 3.5 Flash-Lite** (Google cloud) or **Qwen3.5:4b** (local model served by Ollama on the backend machine).
+- **IR pipeline dropdown.** Under each answer, a closed-by-default dropdown shows the total time. Opening it shows each stage:
+  - Query embedding (question → vector)
+  - Vector search (top N by cosine similarity)
+  - Relevance filter (how many passages passed the score threshold, and the best score)
+  - Answer generation (the model, or "skipped" when no passage was relevant)
 
-## Frontend scope
+  Times are for demos. Answers saved before the stage timings existed show a single "Retrieval" row.
+- **Chats.** New chat, recent chats, rename, delete, and delete all (with confirmation). Stop a response while it is being written. Copy a response.
+- **Settings menu** (sidebar footer). Switches the light/dark theme and deletes all chats. The **ⓘ** button opens the About dialog.
+- **Layout.** Collapsible sidebar, mobile drawer, keyboard-operated menus, focus-trapped dialogs, and reduced-motion support.
+- **Khmer text.** Every font list names Khmer fonts explicitly (Khmer Sangam MN / Khmer MN on macOS, Khmer UI / Leelawadee UI on Windows, Noto Sans Khmer elsewhere), so Khmer never falls back to empty boxes.
+- **Dictation.** Uses the browser's speech recognition, in English or Khmer, where the browser supports it. Needs microphone permission.
 
-Replies come from the Sokha AI backend through the Traefik API gateway: `lib/api.ts` posts `{question}` to the relative path `/api/rag/ask`, so open the app at **http://localhost** (the gateway), not `:3000`. Set `NEXT_PUBLIC_API_BASE` to use another base path. Each answer's `[Source N]` markers are buttons that open the cited passage below it. Backend and gateway errors (not ready, rate limited, unreachable) appear as red messages in the conversation. No research service, authentication or subscription service is connected. Research and web-search selections are UI state only. File pickers retain names and sizes; file contents are not uploaded or analyzed. The Ann/Pro profile is a placeholder from the references. Dictation uses the browser's speech-recognition service and requires microphone permission.
+**UI-only controls:**
+- **Attachments.** The picker shows file names and sizes as chips. File contents are not uploaded.
+- **Research and web-search toggles.** These are interface state only. No research or web-search service is connected.
 
-Normal chats, project metadata, theme and sidebar preference are saved to this browser's localStorage (`sokha-workspace-v1`). Incognito chats remain in memory and disappear on refresh or a new chat. The initial project choices match the reference: Study notes, Games project and Work.
+There is no login.
 
-The homepage (`app/page.tsx`) renders the interactive client component `components/ChatWorkspace.tsx`. Metadata and the document shell live in `app/layout.tsx`. Tailwind uses the existing Turbopack integration in `next.config.ts`.
+## How the frontend talks to the backend
 
-The Gemini API key lives only in the backend's `.env`; the browser never sees it. The Playwright tests mock `/api/rag/ask`, so they run without the backend.
+```text
+Browser ──► /api/rag/<path>  (this Next.js app, server side) ──► RAG_API_URL/<path>  (FastAPI backend)
+```
+
+- **Only allowlisted paths are forwarded** ([app/api/rag/[...path]/route.ts](app/api/rag/[...path]/route.ts)):
+  - `ready`, `health`, `documents`, `sources/<id>`
+  - `ask`
+  - `conversations` and `conversations/<id>`
+
+  Admin endpoints are not reachable from the browser.
+- **Session cookie.** The server keeps an httpOnly `sokha_session` cookie and sends it to the backend as `X-Session-Token`, so browser JavaScript never sees the token.
+- **Timeout.** Requests wait up to 200 s, longer than the backend's own LLM timeouts, so the backend can report a clearer error itself.
+- **Errors.** Backend and gateway errors (not ready, rate limited, unreachable, timeout) appear as red messages in the conversation.
+- **Configuration.** `RAG_API_URL` is read on the server at request time, so it can change without a rebuild. Set `NEXT_PUBLIC_API_BASE` only to skip the proxy and call a gateway directly.
+- **The Gemini API key lives only in the backend's `.env`.** The browser never sees it.
+
+Chats, theme and sidebar state are saved in this browser's localStorage (`sokha-workspace-v1`). Chats saved by older versions still load: fields the app no longer uses (pins, projects, feedback) are dropped, and incognito chats are skipped.
+
+The model names in the picker are set in [lib/types.ts](lib/types.ts) (`PROVIDERS`). If the backend's `GEMINI_MODEL` or `LOCAL_MODEL` changes, update the names there too.
 
 ## Validation
 
-```powershell
+```zsh
+bun run lint
 bun run typecheck
 bun run build
 bun run test:e2e
 ```
 
-Browser tests start the production app on port 3100 and use installed Google Chrome. Build before running tests after source changes. To use Playwright's bundled Chromium on another machine, remove `channel: "chrome"` in `playwright.config.ts` and run `bunx playwright install chromium`.
+The 10 Playwright tests mock `/api/rag/*`, so they run without the backend. They cover:
+- themes and layout
+- chats, stop and delete-all
+- sources and Markdown answers
+- the model option and the IR pipeline dropdown
+- error messages
+- loading saved data from older versions.
+
+The tests start the production build on port 3100 using installed Google Chrome, so build before running them. To use Playwright's bundled Chromium instead, remove `channel: "chrome"` from `playwright.config.ts` and run `bunx playwright install chromium`.
 
 ## Git and dependencies
 
-Use Bun for dependency changes and commit `package.json` together with `bun.lock`. Do not add npm or Yarn lockfiles. `.gitignore` excludes dependencies, build outputs, browser-test artifacts, environment files and TypeScript caches. Existing browser data remains available when the app is served from the same origin (for example, `http://localhost:3000`).
+Use Bun for dependency changes and commit `package.json` together with `bun.lock`. Do not add npm or Yarn lockfiles. `.gitignore` excludes dependencies, build output, test artifacts, environment files (including `.env.local`) and TypeScript caches. Never commit `.env.local`.
 
-Reference setup documentation: [Next.js](https://nextjs.org/docs/app/getting-started/installation) and [Tailwind CSS](https://tailwindcss.com/docs/installation/framework-guides/nextjs).
+Reference documentation: [Next.js](https://nextjs.org/docs/app/getting-started/installation) and [Tailwind CSS](https://tailwindcss.com/docs/installation/framework-guides/nextjs).
