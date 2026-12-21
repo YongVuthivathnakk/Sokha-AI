@@ -44,23 +44,27 @@ function AnswerText({ message }: { message: Message }) {
 const seconds = (value: number) =>
   `${value >= 10 ? value.toFixed(1) : value.toFixed(2)}s`;
 
-// Demo only: shows how long the backend spent finding passages and running the LLM.
+// Demo only: one total for finding passages plus running the LLM. Hover shows the breakdown.
 function ProcessTime({ message }: { message: Message }) {
   if (!message.timings) return null;
-  const { retrieval_seconds, llm_seconds } = message.timings;
+  const { retrieval_seconds, llm_seconds, total_seconds } = message.timings;
+  const total = total_seconds ?? retrieval_seconds + (llm_seconds ?? 0);
   const model = PROVIDERS.find((item) => item.id === message.provider)?.name;
+  const breakdown = `Retrieval: ${seconds(retrieval_seconds)} · LLM: ${
+    llm_seconds === null ? "skipped" : seconds(llm_seconds)
+  }`;
   return (
-    <div className="process-time" aria-label="Processing time">
+    <div
+      className="process-time"
+      aria-label="Processing time"
+      title={breakdown}
+    >
       <ul>
-        <li>Retrieval process: {seconds(retrieval_seconds)}</li>
         <li>
-          LLM process{model ? ` (${model})` : ""}:{" "}
-          {llm_seconds === null
-            ? "skipped, no matching passages"
-            : seconds(llm_seconds)}
+          Processing time{model ? ` (${model})` : ""}: {seconds(total)}
         </li>
       </ul>
-      <p>Processing times are shown for demo purposes only.</p>
+      <p>Processing time is shown for demo purposes only.</p>
     </div>
   );
 }

@@ -288,15 +288,15 @@ test("model option is sent and processing times are shown", async ({
   });
   await finished(page);
   const times = page.getByLabel("Processing time");
-  await expect(times).toContainText("Retrieval process: 67.0s");
-  await expect(times).toContainText("LLM process (Local LLM): 6.70s");
+  await expect(times).toContainText("Processing time (Local LLM): 73.7s");
+  await expect(times).toHaveAttribute("title", "Retrieval: 67.0s · LLM: 6.70s");
   await expect(times).toContainText("demo purposes only");
   await page.reload();
   await page
     .getByRole("button", { name: "How much is WERead VIP?", exact: true })
     .click();
   await expect(page.getByLabel("Processing time")).toContainText(
-    "Retrieval process: 67.0s",
+    "Processing time (Local LLM): 73.7s",
   );
   await expect(
     page.getByRole("button", { name: "Choose model", exact: true }),
