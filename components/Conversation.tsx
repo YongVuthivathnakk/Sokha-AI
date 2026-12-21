@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { Copy, FileText } from "lucide-react";
-import type { Message, Source } from "@/lib/types";
+import { PROVIDERS, type Message, type Source } from "@/lib/types";
 import { Brand, IconButton } from "./ui";
 
 const sourceId = (messageId: string, citation: number) =>
@@ -37,6 +37,34 @@ function AnswerText({ message }: { message: Message }) {
           `[Source ${part}]`
         );
       })}
+    </div>
+  );
+}
+
+const seconds = (value: number) =>
+  `${value >= 10 ? value.toFixed(1) : value.toFixed(2)}s`;
+
+// Demo only: one total for finding passages plus running the LLM. Hover shows the breakdown.
+function ProcessTime({ message }: { message: Message }) {
+  if (!message.timings) return null;
+  const { retrieval_seconds, llm_seconds, total_seconds } = message.timings;
+  const total = total_seconds ?? retrieval_seconds + (llm_seconds ?? 0);
+  const model = PROVIDERS.find((item) => item.id === message.provider)?.name;
+  const breakdown = `Retrieval: ${seconds(retrieval_seconds)} · LLM: ${
+    llm_seconds === null ? "skipped" : seconds(llm_seconds)
+  }`;
+  return (
+    <div
+      className="process-time"
+      aria-label="Processing time"
+      title={breakdown}
+    >
+      <ul>
+        <li>
+          Processing time{model ? ` (${model})` : ""}: {seconds(total)}
+        </li>
+      </ul>
+      <p>Processing time is shown for demo purposes only.</p>
     </div>
   );
 }
@@ -126,6 +154,7 @@ export function Conversation({
             ) : null}
             {message.role === "assistant" && (
               <>
+                <ProcessTime message={message} />
                 <div className="message-actions">
                   <IconButton
                     label="Copy response"

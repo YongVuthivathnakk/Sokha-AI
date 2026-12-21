@@ -12,7 +12,7 @@ import {
   FileText,
   Check,
 } from "lucide-react";
-import type { Attachment } from "@/lib/types";
+import { PROVIDERS, type Attachment, type Provider } from "@/lib/types";
 import { IconButton, MenuItem, Popover } from "./ui";
 
 // Hidden for now. Set to true to bring back the attachments/tools (+) menu or the voice controls.
@@ -30,6 +30,8 @@ type Props = {
   ) => void;
   onStop: () => void;
   onNotify: (message: string) => void;
+  provider: Provider;
+  onProviderChange: (provider: Provider) => void;
 };
 type SpeechResult = { results: ArrayLike<ArrayLike<{ transcript: string }>> };
 type Recognition = {
@@ -228,6 +230,42 @@ export function Composer(props: Props) {
             )}
           </div>
           <div className="flex items-center composer-voice">
+            <Popover
+              label="Choose model"
+              align="right"
+              side={props.inConversation ? "top" : "bottom"}
+              triggerClass="model-picker"
+              trigger={
+                <>
+                  <span>
+                    {PROVIDERS.find((item) => item.id === props.provider)?.name}
+                  </span>
+                  <ChevronDown size={12} />
+                </>
+              }
+            >
+              {(close) => (
+                <>
+                  <div className="menu-caption">Model</div>
+                  {PROVIDERS.map((item) => (
+                    <MenuItem
+                      key={item.id}
+                      aria-pressed={props.provider === item.id}
+                      onClick={() => {
+                        props.onProviderChange(item.id);
+                        close();
+                      }}
+                    >
+                      <span className="model-option">
+                        <span>{item.name}</span>
+                        <small>{item.description}</small>
+                      </span>
+                      {props.provider === item.id && <Check size={14} />}
+                    </MenuItem>
+                  ))}
+                </>
+              )}
+            </Popover>
             {SHOW_VOICE && (
               <>
                 <IconButton
